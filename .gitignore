@@ -1,2 +1,5 @@
 scratchpad.txt  
 misc/
+
+# Visual Studio workspace
+.vs/

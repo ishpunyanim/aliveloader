@@ -1,8 +1,8 @@
 @echo off
 
-:: Setup environment for VS 2022 (adjust path to your install if needed)
-call "C:\Program Files\Microsoft Visual Studio\2022\Community\VC\Auxiliary\Build\vcvars64.bat"
-
+:: Setup environment for VS 2018 (adjust path to your install if needed)
+call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat"
+if errorlevel 1 exit /b 1
 set CommonCompilerFlags=-MT -nologo -Gm- -GR- -EHa- -Od -Oi -WX -W4 -wd4201 -wd4100 -wd4189 -FC -Z7
 set CommonLinkerFlags=-opt:ref user32.lib gdi32.lib
 

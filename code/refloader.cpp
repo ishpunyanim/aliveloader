@@ -45,7 +45,7 @@ LoaderStatus handle_imports(unsigned char* image_base,
         HMODULE hm = NULL;
 
         // We will try to load the library, if it fails, we will exit, as we can't finish loading the library.
-        if((hm = LoadLibrary(library_name)) == NULL) return LoaderNotFound;
+        if((hm = LoadLibraryA(library_name)) == NULL) return LoaderNotFound;
 
         char* func_name = NULL;
         
@@ -122,9 +122,9 @@ relocate_image(unsigned char* image_base,
     //   - Step to the next block using SizeOfBlock
 
     for(uint32_t current_size = 0;
-        current_size <= total_size;
-        relocs = (const IMAGE_BASE_RELOCATION*)((const unsigned char*)relocs + relocs->SizeOfBlock),
-        current_size += relocs->SizeOfBlock)
+        current_size < total_size;
+        current_size += relocs->SizeOfBlock, 
+        relocs = (const IMAGE_BASE_RELOCATION*)((const unsigned char*)relocs + relocs->SizeOfBlock))
     {
         uint32_t current_block = relocs->SizeOfBlock;
         current_block -= sizeof(IMAGE_BASE_RELOCATION);
@@ -191,7 +191,7 @@ copy_sections(unsigned char* dest,
     // We start at &nt->OptionalHeader, cast to (unsigned char*) to allow byte-wise offsetting,
     // then add SizeOfOptionalHeader (in bytes) to skip over the optional header.
     // Finally, cast the result to (IMAGE_SECTION_HEADER*) to access section headers properly.
-    const IMAGE_SECTION_HEADER *sec = (const IMAGE_SECTION_HEADER*)(const unsigned char*)(&nt->OptionalHeader + nt->FileHeader.SizeOfOptionalHeader);
+    const IMAGE_SECTION_HEADER *sec = (const IMAGE_SECTION_HEADER*)((const unsigned char*)&nt->OptionalHeader + nt->FileHeader.SizeOfOptionalHeader);
 
     for(uint16_t i = 0; i < sec_count; i++)
     {
@@ -264,7 +264,7 @@ reflective_loadlibrary(loader_ctx* ctx, const void* buffer, uint32_t size)
 
     if(ctx == NULL) return LoaderInvalid;
     
-    if(validate_dos_header(cbuffer, size) == LoaderFailed)
+    if(validate_dos_header(cbuffer, size) != LoaderSuccess)
     {
         return LoaderFailed;
     }
@@ -292,11 +292,13 @@ reflective_loadlibrary(loader_ctx* ctx, const void* buffer, uint32_t size)
     status = handle_imports(new_buffer, nt);
     if(status != LoaderSuccess) goto cleanup;
 
-    // Call entry point
-    uintptr_t entry = (uintptr_t)new_buffer + nt->OptionalHeader.AddressOfEntryPoint;
-    typedef BOOL(WINAPI *DllMainProto)(HINSTANCE, DWORD, LPVOID);
-    DllMainProto entry_fn = (DllMainProto)entry;
-    entry_fn((HINSTANCE)new_buffer, DLL_PROCESS_ATTACH, NULL);
+    {
+        // Call entry point
+        uintptr_t entry = (uintptr_t)new_buffer + nt->OptionalHeader.AddressOfEntryPoint;
+        typedef BOOL(WINAPI* DllMainProto)(HINSTANCE, DWORD, LPVOID);
+        DllMainProto entry_fn = (DllMainProto)entry;
+        entry_fn((HINSTANCE)new_buffer, DLL_PROCESS_ATTACH, NULL);
+    }
 
     // Save to context
     ctx->p = new_buffer;
@@ -320,7 +322,7 @@ int main()
     loader_ctx ctx = {0};
     LoaderStatus result = reflective_loadlibrary(&ctx, dllBytes, (uint32_t)dllSize);
     
-    printf("Loader returned: %d\n", result);
+    printf("Loader returned: %s\n", result == LoaderSuccess ? "Success" : "Failed");
 
     return 0;
 }
